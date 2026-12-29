@@ -130,7 +130,7 @@ namespace EtaInvoice.Tests
         [Test]
         public void MissingCredentials_Throw()
         {
-            Assert.Throws<ArgumentException>(() => new EtaClient(new EtaClientOptions()));
+            Assert.Throws<ArgumentException>((Action)(() => new EtaClient(new EtaClientOptions())));
         }
 
         [Test]
@@ -142,13 +142,13 @@ namespace EtaInvoice.Tests
             var first = await client.GetAccessTokenAsync();
             var second = await client.GetAccessTokenAsync();
 
-            Assert.AreEqual("test-token", first);
-            Assert.AreEqual(first, second);
-            Assert.AreEqual(1, handler.Requests.Count); // token endpoint hit only once
-            Assert.IsTrue(handler.Requests[0].Url.EndsWith("/connect/token"));
-            StringAssert.Contains("grant_type=client_credentials", handler.Requests[0].Body);
-            StringAssert.Contains("scope=InvoicingAPI", handler.Requests[0].Body);
-            StringAssert.StartsWith("Basic ", handler.Requests[0].AuthHeader);
+            Assert.That(first, Is.EqualTo("test-token"));
+            Assert.That(second, Is.EqualTo(first));
+            Assert.That(handler.Requests.Count, Is.EqualTo(1)); // token endpoint hit only once
+            Assert.That(handler.Requests[0].Url.EndsWith("/connect/token"), Is.True);
+            Assert.That(handler.Requests[0].Body, Does.Contain("grant_type=client_credentials"));
+            Assert.That(handler.Requests[0].Body, Does.Contain("scope=InvoicingAPI"));
+            Assert.That(handler.Requests[0].AuthHeader, Does.StartWith("Basic "));
         }
 
         [Test]
@@ -166,33 +166,33 @@ namespace EtaInvoice.Tests
 
             var result = await client.SubmitDocumentsAsync(new[] { ValidDocument() }, signer);
 
-            Assert.AreEqual("SUB123", result.SubmissionUuid);
-            Assert.AreEqual(1, result.AcceptedDocuments.Count);
-            Assert.AreEqual("DOC1", result.AcceptedDocuments[0].Uuid);
-            Assert.AreEqual(0, result.RejectedDocuments.Count);
+            Assert.That(result.SubmissionUuid, Is.EqualTo("SUB123"));
+            Assert.That(result.AcceptedDocuments.Count, Is.EqualTo(1));
+            Assert.That(result.AcceptedDocuments[0].Uuid, Is.EqualTo("DOC1"));
+            Assert.That(result.RejectedDocuments.Count, Is.EqualTo(0));
 
-            Assert.AreEqual(2, handler.Requests.Count);
+            Assert.That(handler.Requests.Count, Is.EqualTo(2));
             var submit = handler.Requests[1];
-            Assert.AreEqual("POST", submit.Method);
-            StringAssert.Contains("/api/v1.0/documentsubmissions/", submit.Url);
-            Assert.AreEqual("Bearer test-token", submit.AuthHeader);
+            Assert.That(submit.Method, Is.EqualTo("POST"));
+            Assert.That(submit.Url, Does.Contain("/api/v1.0/documentsubmissions/"));
+            Assert.That(submit.AuthHeader, Is.EqualTo("Bearer test-token"));
 
             using (var doc = JsonDocument.Parse(submit.Body))
             {
                 var documents = doc.RootElement.GetProperty("documents");
-                Assert.AreEqual(1, documents.GetArrayLength());
+                Assert.That(documents.GetArrayLength(), Is.EqualTo(1));
                 var first = documents[0];
-                Assert.AreEqual("i", first.GetProperty("documentType").GetString());
+                Assert.That(first.GetProperty("documentType").GetString(), Is.EqualTo("i"));
                 var signatures = first.GetProperty("signatures");
-                Assert.AreEqual(1, signatures.GetArrayLength());
-                Assert.AreEqual("I", signatures[0].GetProperty("type").GetString());
-                Assert.AreEqual("stub-signature-base64", signatures[0].GetProperty("value").GetString());
+                Assert.That(signatures.GetArrayLength(), Is.EqualTo(1));
+                Assert.That(signatures[0].GetProperty("type").GetString(), Is.EqualTo("I"));
+                Assert.That(signatures[0].GetProperty("value").GetString(), Is.EqualTo("stub-signature-base64"));
             }
 
             // The signer received canonical JSON without the signatures section.
-            Assert.IsNotNull(signer.SeenCanonicalJson);
-            StringAssert.DoesNotContain("signatures", signer.SeenCanonicalJson);
-            StringAssert.Contains(@"""documentType"":""i""", signer.SeenCanonicalJson);
+            Assert.That(signer.SeenCanonicalJson, Is.Not.Null);
+            Assert.That(signer.SeenCanonicalJson, Does.Not.Contain("signatures"));
+            Assert.That(signer.SeenCanonicalJson, Does.Contain(@"""documentType"":""i"""));
         }
 
         [Test]
@@ -210,9 +210,9 @@ namespace EtaInvoice.Tests
 
             var result = await client.SubmitDocumentsAsync(new[] { ValidDocument() });
 
-            Assert.AreEqual(1, result.RejectedDocuments.Count);
-            Assert.AreEqual("INV-002", result.RejectedDocuments[0].InternalId);
-            Assert.AreEqual("BadStructure", result.RejectedDocuments[0].Error.Code);
+            Assert.That(result.RejectedDocuments.Count, Is.EqualTo(1));
+            Assert.That(result.RejectedDocuments[0].InternalId, Is.EqualTo("INV-002"));
+            Assert.That(result.RejectedDocuments[0].Error.Code, Is.EqualTo("BadStructure"));
         }
 
         [Test]
@@ -230,11 +230,11 @@ namespace EtaInvoice.Tests
 
             var details = await client.GetDocumentDetailsAsync("DOC1");
 
-            Assert.AreEqual("valid", details.Status);
-            Assert.AreEqual("Valid", details.ValidationResults.Status);
-            Assert.AreEqual(1, details.ValidationResults.ValidationSteps.Count);
-            Assert.AreEqual("i", details.Document.GetProperty("documentType").GetString());
-            StringAssert.Contains("/api/v1.0/documents/DOC1/details", handler.Requests[1].Url);
+            Assert.That(details.Status, Is.EqualTo("valid"));
+            Assert.That(details.ValidationResults.Status, Is.EqualTo("Valid"));
+            Assert.That(details.ValidationResults.ValidationSteps.Count, Is.EqualTo(1));
+            Assert.That(details.Document.GetProperty("documentType").GetString(), Is.EqualTo("i"));
+            Assert.That(handler.Requests[1].Url, Does.Contain("/api/v1.0/documents/DOC1/details"));
         }
 
         [Test]
@@ -252,10 +252,10 @@ namespace EtaInvoice.Tests
 
             var info = await client.GetSubmissionAsync("SUB123");
 
-            Assert.AreEqual("valid", info.OverallStatus);
-            Assert.AreEqual(1, info.DocumentSummary.Count);
-            Assert.AreEqual("DOC1", info.DocumentSummary[0].Uuid);
-            StringAssert.Contains("pageNo=1", handler.Requests[1].Url);
+            Assert.That(info.OverallStatus, Is.EqualTo("valid"));
+            Assert.That(info.DocumentSummary.Count, Is.EqualTo(1));
+            Assert.That(info.DocumentSummary[0].Uuid, Is.EqualTo("DOC1"));
+            Assert.That(handler.Requests[1].Url, Does.Contain("pageNo=1"));
         }
 
         [Test]
@@ -266,14 +266,14 @@ namespace EtaInvoice.Tests
 
             await client.CancelDocumentAsync("DOC1", "Wrong buyer details");
 
-            Assert.AreEqual(2, handler.Requests.Count);
+            Assert.That(handler.Requests.Count, Is.EqualTo(2));
             var req = handler.Requests[1];
-            Assert.AreEqual("PUT", req.Method);
-            StringAssert.Contains("/api/v1.0/documents/state/DOC1/state", req.Url);
+            Assert.That(req.Method, Is.EqualTo("PUT"));
+            Assert.That(req.Url, Does.Contain("/api/v1.0/documents/state/DOC1/state"));
             using (var doc = JsonDocument.Parse(req.Body))
             {
-                Assert.AreEqual("cancelled", doc.RootElement.GetProperty("status").GetString());
-                Assert.AreEqual("Wrong buyer details", doc.RootElement.GetProperty("reason").GetString());
+                Assert.That(doc.RootElement.GetProperty("status").GetString(), Is.EqualTo("cancelled"));
+                Assert.That(doc.RootElement.GetProperty("reason").GetString(), Is.EqualTo("Wrong buyer details"));
             }
         }
 
@@ -286,9 +286,9 @@ namespace EtaInvoice.Tests
             await client.RejectDocumentAsync("DOC1", "Received incorrect invoice");
 
             var req = handler.Requests[1];
-            Assert.AreEqual("PUT", req.Method);
+            Assert.That(req.Method, Is.EqualTo("PUT"));
             using (var doc = JsonDocument.Parse(req.Body))
-                Assert.AreEqual("rejected", doc.RootElement.GetProperty("status").GetString());
+                Assert.That(doc.RootElement.GetProperty("status").GetString(), Is.EqualTo("rejected"));
         }
 
         [Test]
@@ -309,11 +309,11 @@ namespace EtaInvoice.Tests
                 Status = "Valid"
             });
 
-            Assert.AreEqual("EndofResultSet", result.Metadata.ContinuationToken);
+            Assert.That(result.Metadata.ContinuationToken, Is.EqualTo("EndofResultSet"));
             var url = handler.Requests[1].Url;
-            StringAssert.Contains("/api/v1.0/documents/search?", url);
-            StringAssert.Contains("submissionDateFrom=2026-10-01T00%3A00%3A00", url);
-            StringAssert.Contains("documentType=i", url);
+            Assert.That(url, Does.Contain("/api/v1.0/documents/search?"));
+            Assert.That(url, Does.Contain("submissionDateFrom=2026-10-01T00%3A00%3A00"));
+            Assert.That(url, Does.Contain("documentType=i"));
         }
 
         [Test]
@@ -324,11 +324,11 @@ namespace EtaInvoice.Tests
 
             await client.DeclineCancellationAsync("DOC1");
 
-            Assert.AreEqual(2, handler.Requests.Count);
+            Assert.That(handler.Requests.Count, Is.EqualTo(2));
             var req = handler.Requests[1];
-            Assert.AreEqual("PUT", req.Method);
-            StringAssert.Contains("/api/v1.0/documents/state/DOC1/decline/cancelation", req.Url);
-            Assert.IsNull(req.Body); // no request body
+            Assert.That(req.Method, Is.EqualTo("PUT"));
+            Assert.That(req.Url, Does.Contain("/api/v1.0/documents/state/DOC1/decline/cancelation"));
+            Assert.That(req.Body, Is.Null); // no request body
         }
 
         [Test]
@@ -339,11 +339,11 @@ namespace EtaInvoice.Tests
 
             await client.DeclineRejectionAsync("DOC1");
 
-            Assert.AreEqual(2, handler.Requests.Count);
+            Assert.That(handler.Requests.Count, Is.EqualTo(2));
             var req = handler.Requests[1];
-            Assert.AreEqual("PUT", req.Method);
-            StringAssert.Contains("/api/v1.0/documents/state/DOC1/decline/rejection", req.Url);
-            Assert.IsNull(req.Body); // no request body
+            Assert.That(req.Method, Is.EqualTo("PUT"));
+            Assert.That(req.Url, Does.Contain("/api/v1.0/documents/state/DOC1/decline/rejection"));
+            Assert.That(req.Body, Is.Null); // no request body
         }
 
         [Test]
@@ -367,18 +367,18 @@ namespace EtaInvoice.Tests
                 Status = "Valid"
             });
 
-            Assert.AreEqual(1, result.Result.Count);
-            Assert.AreEqual("DOC1", result.Result[0].Uuid);
-            Assert.AreEqual(3, result.Metadata.TotalPages);
-            Assert.AreEqual(55, result.Metadata.TotalCount);
-            Assert.AreEqual(false, result.Metadata.QueryContainsCompleteResultSet);
-            Assert.AreEqual(10, result.Metadata.RemainingRecordsCount);
+            Assert.That(result.Result.Count, Is.EqualTo(1));
+            Assert.That(result.Result[0].Uuid, Is.EqualTo("DOC1"));
+            Assert.That(result.Metadata.TotalPages, Is.EqualTo(3));
+            Assert.That(result.Metadata.TotalCount, Is.EqualTo(55));
+            Assert.That(result.Metadata.QueryContainsCompleteResultSet, Is.EqualTo(false));
+            Assert.That(result.Metadata.RemainingRecordsCount, Is.EqualTo(10));
 
             var url = handler.Requests[1].Url;
-            StringAssert.Contains("/api/v1.0/documents/recent?", url);
-            StringAssert.Contains("pageNo=1", url);
-            StringAssert.Contains("pageSize=20", url);
-            StringAssert.Contains("direction=Sent", url);
+            Assert.That(url, Does.Contain("/api/v1.0/documents/recent?"));
+            Assert.That(url, Does.Contain("pageNo=1"));
+            Assert.That(url, Does.Contain("pageSize=20"));
+            Assert.That(url, Does.Contain("direction=Sent"));
         }
 
         [Test]
@@ -393,18 +393,18 @@ namespace EtaInvoice.Tests
                 });
             var client = new EtaClient(Options(), new HttpClient(handler));
 
-            var ex = Assert.ThrowsAsync<EtaApiException>(() =>
-                client.SubmitDocumentsAsync(new[] { ValidDocument() }));
+            var ex = Assert.ThrowsAsync<EtaApiException>((Func<Task>)(() =>
+                client.SubmitDocumentsAsync(new[] { ValidDocument() })));
 
-            Assert.AreEqual(422, ex.StatusCode);
-            Assert.AreEqual("DuplicateSubmission", ex.ErrorCode);
+            Assert.That(ex.StatusCode, Is.EqualTo(422));
+            Assert.That(ex.ErrorCode, Is.EqualTo("DuplicateSubmission"));
         }
 
         [Test]
         public void Validator_AcceptsValidDocument()
         {
             var errors = EtaDocumentValidator.Validate(ValidDocument());
-            Assert.IsEmpty(errors);
+            Assert.That(errors, Is.Empty);
         }
 
         [Test]
@@ -417,8 +417,8 @@ namespace EtaInvoice.Tests
 
             var errors = EtaDocumentValidator.Validate(doc);
 
-            CollectionAssert.IsNotEmpty(errors);
-            StringAssert.Contains("issuer is required", string.Join(";", errors));
+            Assert.That(errors, Is.Not.Empty);
+            Assert.That(string.Join(";", errors), Does.Contain("issuer is required"));
         }
 
         [Test]
@@ -427,13 +427,13 @@ namespace EtaInvoice.Tests
             var first = EtaCanonicalJson.ToCanonicalJson(ValidDocument());
             var second = EtaCanonicalJson.ToCanonicalJson(ValidDocument());
 
-            Assert.AreEqual(first, second);
+            Assert.That(second, Is.EqualTo(first));
             // No whitespace between JSON tokens (values may still contain spaces).
-            StringAssert.DoesNotContain("\": ", first);
-            StringAssert.DoesNotContain("\", ", first);
+            Assert.That(first, Does.Not.Contain("\": "));
+            Assert.That(first, Does.Not.Contain("\", "));
             // issuer comes before receiver alphabetically
-            Assert.Less(first.IndexOf("\"issuer\"", StringComparison.Ordinal),
-                        first.IndexOf("\"receiver\"", StringComparison.Ordinal));
+            Assert.That(first.IndexOf("\"issuer\"", StringComparison.Ordinal),
+                        Is.LessThan(first.IndexOf("\"receiver\"", StringComparison.Ordinal)));
         }
     }
 }
